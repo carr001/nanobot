@@ -1,0 +1,72 @@
+@startuml
+title Agent Core Classes Relationship
+
+class AgentLoop {
+  - bus: MessageBus
+  - provider: LLMProvider
+  - workspace: Path
+  - model: str
+  - max_iterations: int
+  - context: ContextBuilder
+  - sessions: SessionManager
+  - tools: ToolRegistry
+  - subagents: SubagentManager
+  + __init__(bus, provider, workspace, ...)
+  + start()
+  + stop()
+  - _process_message(msg)
+  - _process_system_message(msg)
+}
+
+class ContextBuilder {
+  - workspace: Path
+  - memory: MemoryStore
+  - skills: SkillsLoader
+  + __init__(workspace)
+  + build_system_prompt(skill_names)
+  + build_messages(history, current_message, ...)
+  + add_tool_result(messages, tool_call_id, tool_name, result)
+  + add_assistant_message(messages, content, tool_calls)
+}
+
+class SessionManager {
+  - workspace: Path
+  - sessions_dir: Path
+  - _cache: dict
+  + __init__(workspace)
+  + get_or_create(key)
+  + save(session)
+  + delete(key)
+  + list_sessions()
+}
+
+class ToolRegistry {
+  - _tools: dict
+  + __init__()
+  + register(tool)
+  + unregister(name)
+  + get(name)
+  + has(name)
+  + get_definitions()
+  + execute(name, params)
+}
+
+class SubagentManager {
+  - provider: LLMProvider
+  - workspace: Path
+  - bus: MessageBus
+  - model: str
+  - _running_tasks: dict
+  + __init__(provider, workspace, bus, ...)
+  + spawn(task, label, origin_channel, origin_chat_id)
+  - _run_subagent(task_id, task, label, origin)
+  - _announce_result(...)
+  + get_running_count()
+}
+
+AgentLoop *-- ContextBuilder : contains
+AgentLoop *-- SessionManager : contains
+AgentLoop *-- ToolRegistry : contains
+AgentLoop *-- SubagentManager : contains
+
+@enduml

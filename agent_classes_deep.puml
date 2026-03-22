@@ -1,0 +1,131 @@
+@startuml
+title Deep Agent Core Classes Relationship
+
+' Core Agent Loop
+class AgentLoop {
+  - bus: MessageBus
+  - provider: LLMProvider
+  - workspace: Path
+  - model: str
+  - max_iterations: int
+  - context: ContextBuilder
+  - sessions: SessionManager
+  - tools: ToolRegistry
+  - subagents: SubagentManager
+  + __init__(bus, provider, workspace, ...)
+  + start()
+  + stop()
+  - _process_message(msg)
+  - _process_system_message(msg)
+}
+
+' Dependencies of AgentLoop
+class MessageBus {
+  + publish_inbound(msg)
+  + publish_outbound(msg)
+}
+
+class LLMProvider {
+  + chat(messages, tools, model)
+  + get_default_model()
+}
+
+' Context Management
+class ContextBuilder {
+  - workspace: Path
+  - memory: MemoryStore
+  - skills: SkillsLoader
+  + __init__(workspace)
+  + build_system_prompt(skill_names)
+  + build_messages(history, current_message, ...)
+  + add_tool_result(...)
+  + add_assistant_message(...)
+}
+
+class MemoryStore {
+  - workspace: Path
+  + get_memory_context()
+}
+
+class SkillsLoader {
+  - workspace: Path
+  + get_always_skills()
+  + load_skills_for_context(skills)
+  + build_skills_summary()
+}
+
+' Session Management
+class SessionManager {
+  - workspace: Path
+  - sessions_dir: Path
+  - _cache: dict[str, Session]
+  + __init__(workspace)
+  + get_or_create(key)
+  + save(session)
+  + delete(key)
+  + list_sessions()
+}
+
+class Session <<dataclass>> {
+  + key: str
+  + messages: list[dict]
+  + created_at: datetime
+  + updated_at: datetime
+  + metadata: dict
+  + add_message(role, content, **kwargs)
+  + get_history(max_messages)
+  + clear()
+}
+
+' Tool Management
+class ToolRegistry {
+  - _tools: dict[str, Tool]
+  + __init__()
+  + register(tool)
+  + unregister(name)
+  + get(name)
+  + execute(name, params)
+  + get_definitions()
+}
+
+abstract class Tool {
+  + name: str
+  + description: str
+  + execute(**kwargs)
+  + to_schema()
+  + validate_params(params)
+}
+
+' Subagent Management
+class SubagentManager {
+  - provider: LLMProvider
+  - workspace: Path
+  - bus: MessageBus
+  - model: str
+  - _running_tasks: dict
+  + __init__(provider, workspace, bus, ...)
+  + spawn(task, label, origin_channel, origin_chat_id)
+  - _run_subagent(task_id, task, label, origin)
+  - _announce_result(...)
+  + get_running_count()
+}
+
+' Relationships
+AgentLoop *-- MessageBus
+AgentLoop *-- LLMProvider
+AgentLoop *-- ContextBuilder
+AgentLoop *-- SessionManager
+AgentLoop *-- ToolRegistry
+AgentLoop *-- SubagentManager
+
+ContextBuilder *-- MemoryStore
+ContextBuilder *-- SkillsLoader
+
+SessionManager *-- Session : manages >
+
+ToolRegistry *-- Tool : registers >
+
+SubagentManager o-- LLMProvider : uses
+SubagentManager o-- MessageBus : uses
+
+@enduml
